@@ -1,0 +1,57 @@
+-- BiblioVES - Script de base de datos (Supabase / PostgreSQL)
+-- Ejecutar completo en Supabase → SQL Editor → New query → Run.
+
+CREATE TABLE IF NOT EXISTS lectores (
+  dni         VARCHAR(8)   PRIMARY KEY CHECK (dni ~ '^[0-9]{8}$'),
+  nombre      VARCHAR(100) NOT NULL,
+  telefono    VARCHAR(15),
+  tipo        VARCHAR(10)  NOT NULL CHECK (tipo IN ('ADULTO', 'MENOR')),
+  apoderado   VARCHAR(100),
+  creado_en   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  -- Un menor siempre tiene apoderado (a quien se envía el recordatorio)
+  CONSTRAINT menor_con_apoderado CHECK (tipo = 'ADULTO' OR apoderado IS NOT NULL)
+);
+
+CREATE TABLE IF NOT EXISTS libros (
+  codigo      VARCHAR(10)  PRIMARY KEY,
+  titulo      VARCHAR(150) NOT NULL,
+  autor       VARCHAR(100),
+  genero      VARCHAR(50),
+  estado      VARCHAR(12)  NOT NULL DEFAULT 'DISPONIBLE'
+              CHECK (estado IN ('DISPONIBLE', 'PRESTADO')),
+  creado_en   TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS prestamos (
+  id               SERIAL       PRIMARY KEY,
+  dni_lector       VARCHAR(8)   NOT NULL REFERENCES lectores(dni),
+  codigo_libro     VARCHAR(10)  NOT NULL REFERENCES libros(codigo),
+  fecha_prestamo   DATE         NOT NULL DEFAULT CURRENT_DATE,
+  fecha_limite     DATE         NOT NULL,
+  fecha_devolucion DATE,
+  CONSTRAINT limite_valido     CHECK (fecha_limite > fecha_prestamo),
+  CONSTRAINT devolucion_valida CHECK (fecha_devolucion IS NULL OR fecha_devolucion >= fecha_prestamo)
+);
+
+-- Un libro no puede tener dos préstamos activos a la vez (refuerza la regla en la BD)
+CREATE UNIQUE INDEX IF NOT EXISTS un_prestamo_activo_por_libro
+  ON prestamos (codigo_libro) WHERE fecha_devolucion IS NULL;
+
+CREATE INDEX IF NOT EXISTS prestamos_por_lector ON prestamos (dni_lector);
+
+-- Seguridad: RLS activo y sin políticas públicas. La app de escritorio usa la clave
+-- secreta (service_role) guardada solo en el .env de la PC de la biblioteca, así
+-- nadie puede leer los datos de los lectores con la clave pública.
+ALTER TABLE lectores  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE libros    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE prestamos ENABLE ROW LEVEL SECURITY;
+
+-- Vista útil para consultas desde el panel de Supabase
+CREATE OR REPLACE VIEW prestamos_vencidos
+WITH (security_invoker = true) AS
+SELECT p.id, l.nombre AS lector, l.telefono, b.titulo AS libro,
+       p.fecha_limite, CURRENT_DATE - p.fecha_limite AS dias_retraso
+FROM prestamos p
+JOIN lectores l ON l.dni = p.dni_lector
+JOIN libros b   ON b.codigo = p.codigo_libro
+WHERE p.fecha_devolucion IS NULL AND p.fecha_limite < CURRENT_DATE;
