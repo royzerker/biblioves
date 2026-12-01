@@ -1,12 +1,16 @@
 # BiblioVES
 
 Sistema de escritorio para la gestión de préstamos de la **Biblioteca Municipal Mario Vargas Llosa**
-(Villa El Salvador, Lima). Está desarrollado con **Programación Orientada a Objetos en Python** y usa
-una base de datos en la nube (**Supabase / PostgreSQL**).
+(Villa El Salvador, Lima).
+
+- **Backend:** Python orientado a objetos + **FastAPI**
+- **Base de datos:** **PostgreSQL 17** en **Docker**
+- **Frontend:** **React + Vite + TypeScript + Tailwind CSS** (shadcn/ui, TanStack Query, Recharts)
+- **Escritorio:** ventana nativa con **pywebview**
 
 > Proyecto final · Lenguajes de Programación · Ingeniería de Software · UTP Campus Lima Sur · 2026-II
 
-![Registro de préstamo](docs/capturas/02_prestamo.png)
+![Panel de indicadores](docs/capturas/panel.png)
 
 ## Qué automatiza
 
@@ -21,114 +25,133 @@ una base de datos en la nube (**Supabase / PostgreSQL**).
 
 ## Paradigmas
 
-- **POO**, en `modelos.py`:
-  - Abstracción: `Persona` y `Lector` son clases abstractas.
-  - Encapsulamiento: `_dni` es protegido y se expone con `@property`.
+- **POO**, en `backend/biblioves/modelos.py`:
+  - Abstracción: `Persona`, `Lector` y `Repositorio` son clases abstractas (`ABC`).
+  - Encapsulamiento: `_dni`, `_nombre` y `_telefono` son protegidos y se exponen con `@property`.
   - Herencia: `Persona → Lector → LectorAdulto / LectorMenor`.
-  - Polimorfismo: `dias_prestamo()` y `contacto_aviso()`.
-- **Programación funcional**, en `reportes.py`: indicadores con funciones puras, `map`, `filter`,
-  `reduce` y `lambda`.
+  - Polimorfismo: `dias_prestamo()` (14/7) y `contacto_aviso()` (el menor avisa al apoderado);
+    `PostgresRepositorio` y `MemoriaRepositorio` cumplen la misma interfaz.
+- **Programación funcional**, en `backend/biblioves/reportes.py`: indicadores con funciones puras,
+  `map`, `filter`, `reduce` y `lambda`.
 
-## Estructura
+## Estructura del monorepo
 
 ```
 biblioves/
-├── biblioves/
-│   ├── modelos.py       # Clases del dominio (POO)
-│   ├── repositorio.py   # Repositorio abstracto + Supabase + Memoria
-│   ├── biblioteca.py    # Reglas de negocio del préstamo
-│   ├── reportes.py      # Indicadores (programación funcional)
-│   ├── conexion.py      # Lee .env y elige Supabase o modo demo
-│   ├── datos_demo.py    # Catálogo, lectores e historial de ejemplo
-│   └── app.py           # Interfaz de escritorio (Tkinter)
-├── db/schema.sql        # Modelo físico para Supabase
-├── docs/
-│   ├── arquitectura.md  # Capas, UML, modelo relacional, flujo y pruebas
-│   ├── capturas/        # Evidencia del sistema funcionando
-│   └── img/             # Código y diagramas renderizados para el informe
-├── scripts/
-│   ├── capturas.py      # Regenera las capturas (Windows)
-│   └── actualizar_informe.py  # Inserta código, diagramas y capturas en el .docx
-└── tests/               # 23 pruebas automáticas (pytest)
+├── backend/                 # Python · FastAPI
+│   ├── biblioves/
+│   │   ├── modelos.py       # Clases del dominio (POO)
+│   │   ├── biblioteca.py    # Reglas de negocio del préstamo
+│   │   ├── reportes.py      # Indicadores (programación funcional)
+│   │   ├── repositorio.py   # Repositorio abstracto + PostgreSQL + memoria
+│   │   ├── conexion.py      # Lee DATABASE_URL y elige PostgreSQL o modo demo
+│   │   ├── esquemas.py      # Contrato JSON de la API (Pydantic)
+│   │   ├── api.py           # Rutas REST (FastAPI)
+│   │   └── datos_demo.py    # Catálogo, lectores e historial de ejemplo
+│   └── tests/               # pytest: dominio, reglas, API e integración con PostgreSQL
+├── frontend/                # React + Vite + TypeScript + Tailwind
+│   └── src/
+│       ├── pages/           # Panel, Préstamos, Devoluciones, Vencidos, Catálogo, Lectores
+│       ├── components/      # Layout, barra lateral y componentes shadcn/ui
+│       └── lib/             # Cliente de la API y consultas (TanStack Query)
+├── desktop/escritorio.py    # Abre el sistema en una ventana nativa (pywebview)
+├── db/schema.sql            # Modelo físico de PostgreSQL
+├── docs/arquitectura.md     # Capas, UML, modelo relacional, flujo, API y pruebas
+├── Dockerfile               # Compila el frontend y lo sirve junto con la API
+└── docker-compose.yml       # PostgreSQL + aplicación
 ```
 
 La arquitectura, el diagrama UML, el modelo relacional y el flujo están en
 [`docs/arquitectura.md`](docs/arquitectura.md).
 
-## Instalación (Windows)
+## Puesta en marcha con Docker (recomendado)
 
-1. Instala **Python 3.10 o superior** desde [python.org](https://www.python.org/downloads/) y marca
-   *Add Python to PATH*. Tkinter ya viene incluido.
-2. En una terminal, dentro de la carpeta del proyecto:
+Requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine con
+Compose).
 
-   ```bat
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+```bash
+cp .env.example .env          # cambia POSTGRES_PASSWORD (y la misma clave en DATABASE_URL)
+docker compose up -d --build
+```
 
-3. Ejecuta la app:
+- Aplicación: <http://localhost:8000>
+- Documentación de la API (Swagger): <http://localhost:8000/docs>
 
-   ```bat
-   python -m biblioves --demo
-   ```
+La primera vez Docker crea las tablas con `db/schema.sql` y, con `SEMBRAR_DEMO=true`, carga el
+catálogo y los préstamos de ejemplo. Los datos se guardan en el volumen `pgdata`.
 
-   La opción `--demo` usa datos en memoria y no necesita internet ni Supabase.
+```bash
+docker compose logs -f app    # ver el log
+docker compose down           # detener (los datos se conservan)
+docker compose down -v        # detener y borrar la base
+```
 
-## Base de datos en la nube (Supabase)
+Si el puerto 5432 ya está ocupado en tu PC, cambia `DB_PORT` en `.env` (por ejemplo `5433`) y
+usa ese mismo puerto en `DATABASE_URL`.
 
-1. Crea una cuenta gratuita en [supabase.com](https://supabase.com) y un proyecto nuevo.
-2. Abre **SQL Editor → New query**, pega el contenido de [`db/schema.sql`](db/schema.sql) y pulsa **Run**.
-3. En **Project Settings → API** copia la *Project URL* y la clave **secret / service_role**.
-4. Copia `.env.example` como `.env` y completa:
+## Aplicación de escritorio
 
-   ```env
-   SUPABASE_URL=https://xxxxxxxx.supabase.co
-   SUPABASE_KEY=tu_clave_secreta
-   ```
+Abre el sistema en una ventana propia, sin navegador. Usa la base de `DATABASE_URL`; sin ella abre
+en **modo demo** con datos en memoria.
 
-   El archivo `.env` está en `.gitignore`: **la clave nunca se sube a GitHub**.
-5. Carga los datos de ejemplo (solo la primera vez):
+```bash
+# 1) Interfaz (una vez, o cuando cambie el frontend)
+cd frontend && pnpm install && pnpm build && cd ..
 
-   ```bat
-   python -m biblioves.datos_demo
-   ```
+# 2) Python 3.11+
+python -m venv .venv
+.venv\Scripts\activate            # Windows  ·  source .venv/bin/activate en Linux/macOS
+pip install -r desktop/requirements.txt
 
-6. Inicia la app sin `--demo`:
+# 3) Base de datos (solo el contenedor de PostgreSQL) y la ventana
+docker compose up -d db
+python desktop/escritorio.py
+```
 
-   ```bat
-   python -m biblioves
-   ```
+## Desarrollo
 
-   La cabecera mostrará **● Supabase (nube)**. En el panel de Supabase (**Table Editor**) se ven las
-   tablas actualizándose en tiempo real.
+```bash
+docker compose up -d db                         # PostgreSQL
+
+cd backend
+pip install -r requirements-dev.txt
+uvicorn biblioves.api:app --reload              # API en :8000
+
+cd frontend
+pnpm install
+pnpm dev                                        # interfaz en :5173 (reenvía /api al backend)
+```
 
 ## Pruebas
 
-```bat
-pip install -r requirements-dev.txt
-python -m pytest -v
+```bash
+cd backend
+pytest                                          # dominio, reglas y API (sin base de datos)
 ```
 
-## Capturas
+`tests/test_postgres.py` prueba el ciclo completo contra PostgreSQL real y **vacía las tablas** de
+la base que recibe, así que usa una base de pruebas aparte, nunca la real:
 
-| | |
-|---|---|
-| ![Catálogo](docs/capturas/01_catalogo.png) | ![Devolución](docs/capturas/03_devolucion.png) |
-| ![Vencidos](docs/capturas/04_vencidos.png) | ![Indicadores](docs/capturas/06_indicadores.png) |
-
-## Ejecutable (opcional)
-
-Para generar un `.exe` que funciona sin instalar Python:
-
-```bat
-pip install pyinstaller
-pyinstaller --onefile --windowed --name BiblioVES -p . biblioves/__main__.py
+```bash
+docker compose exec db psql -U biblioves -c "CREATE DATABASE biblioves_test"
+docker compose exec db psql -U biblioves -d biblioves_test -f /docker-entrypoint-initdb.d/01_schema.sql
+TEST_DATABASE_URL=postgresql://biblioves:CLAVE@localhost:5432/biblioves_test pytest
 ```
 
-El ejecutable queda en `dist/BiblioVES.exe`. Copia tu `.env` en la misma carpeta que el `.exe` para que
-se conecte a Supabase; sin `.env` abre en modo demo.
+## Publicar en un servidor
 
-## Autor
+1. Instala Docker en el servidor y clona el repositorio.
+2. Crea `.env` con una contraseña larga en `POSTGRES_PASSWORD` y `SEMBRAR_DEMO=false` si no quieres
+   datos de ejemplo.
+3. `docker compose up -d --build`.
+4. Pon un proxy con HTTPS delante del puerto `APP_PORT` (Caddy, Nginx o Cloudflare Tunnel).
+   PostgreSQL solo escucha en `127.0.0.1` del servidor: no queda expuesto a Internet.
 
-Roy Cerdan Diaz · Docente: Becker Alberto Saenz Lopez
+> La API no tiene inicio de sesión: está pensada para la red de la biblioteca. Si la publicas en
+> Internet, protégela en el proxy (por ejemplo, Cloudflare Access o autenticación básica).
+
+## Datos de ejemplo
+
+El modo demo y `SEMBRAR_DEMO=true` cargan 15 libros de literatura peruana y universal, 7 lectores
+(adultos y menores con apoderado) y 19 préstamos, dos de ellos vencidos para mostrar los
+recordatorios. Los DNI y teléfonos son ficticios.

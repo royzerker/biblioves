@@ -1,5 +1,6 @@
--- BiblioVES - Script de base de datos (Supabase / PostgreSQL)
--- Ejecutar completo en Supabase → SQL Editor → New query → Run.
+-- BiblioVES - Script de base de datos (PostgreSQL 17)
+-- Docker lo ejecuta solo la primera vez que crea el volumen de datos
+-- (montado en /docker-entrypoint-initdb.d). A mano: psql -f db/schema.sql
 
 CREATE TABLE IF NOT EXISTS lectores (
   dni         VARCHAR(8)   PRIMARY KEY CHECK (dni ~ '^[0-9]{8}$'),
@@ -39,16 +40,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS un_prestamo_activo_por_libro
 
 CREATE INDEX IF NOT EXISTS prestamos_por_lector ON prestamos (dni_lector);
 
--- Seguridad: RLS activo y sin políticas públicas. La app de escritorio usa la clave
--- secreta (service_role) guardada solo en el .env de la PC de la biblioteca, así
--- nadie puede leer los datos de los lectores con la clave pública.
-ALTER TABLE lectores  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE libros    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE prestamos ENABLE ROW LEVEL SECURITY;
-
--- Vista útil para consultas desde el panel de Supabase
-CREATE OR REPLACE VIEW prestamos_vencidos
-WITH (security_invoker = true) AS
+-- Vista para consultar los vencidos directamente desde psql
+CREATE OR REPLACE VIEW prestamos_vencidos AS
 SELECT p.id, l.nombre AS lector, l.telefono, b.titulo AS libro,
        p.fecha_limite, CURRENT_DATE - p.fecha_limite AS dias_retraso
 FROM prestamos p
