@@ -44,8 +44,11 @@ biblioves/
 ├── db/schema.sql        # Modelo físico para Supabase
 ├── docs/
 │   ├── arquitectura.md  # Capas, UML, modelo relacional, flujo y pruebas
-│   └── capturas/        # Evidencia del sistema funcionando
-├── scripts/capturas.py  # Regenera las capturas (Windows)
+│   ├── capturas/        # Evidencia del sistema funcionando
+│   └── img/             # Código y diagramas renderizados para el informe
+├── scripts/
+│   ├── capturas.py      # Regenera las capturas (Windows)
+│   └── actualizar_informe.py  # Inserta código, diagramas y capturas en el .docx
 └── tests/               # 23 pruebas automáticas (pytest)
 ```
 

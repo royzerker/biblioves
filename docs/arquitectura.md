@@ -6,19 +6,20 @@ BiblioVES es una **aplicación de escritorio** (Python + Tkinter) que guarda sus
 ## 1. Arquitectura en capas
 
 ```mermaid
-flowchart TB
-    subgraph PC["PC de la biblioteca (Windows)"]
-        UI["Capa de presentación<br/>app.py · Tkinter/ttk<br/>Catálogo · Préstamo · Devolución · Vencidos · Lectores · Indicadores"]
-        BL["Capa de negocio<br/>biblioteca.py (reglas) · reportes.py (funcional)"]
-        DOM["Modelo de dominio (POO)<br/>modelos.py: Persona, Lector, Libro, Prestamo, Notificador"]
-        DAL["Capa de datos<br/>repositorio.py: Repositorio (abstracta)"]
-        UI --> BL --> DAL
+flowchart LR
+    subgraph PC["Aplicación de escritorio · PC de la biblioteca (Windows)"]
+        direction TB
+        UI["<b>Presentación</b><br/>app.py · Tkinter/ttk"]
+        BL["<b>Negocio</b><br/>biblioteca.py · reglas<br/>reportes.py · funcional"]
+        DOM["<b>Dominio (POO)</b><br/>modelos.py<br/>Persona · Lector · Libro<br/>Prestamo · Notificador"]
+        DAL["<b>Datos</b><br/>repositorio.py<br/>Repositorio (abstracta)<br/>SupabaseRepositorio · MemoriaRepositorio"]
+        UI --> BL
         BL --> DOM
+        BL --> DAL
         DAL --> DOM
     end
-    DAL -- "SupabaseRepositorio<br/>HTTPS / API REST" --> DB[("Supabase<br/>PostgreSQL en la nube<br/>lectores · libros · prestamos")]
-    DAL -. "MemoriaRepositorio<br/>(pruebas y modo demo)" .-> MEM[("Memoria")]
-    UI -- "enlace wa.me" --> WA["WhatsApp<br/>recordatorio al lector"]
+    DAL -- "HTTPS · API REST" --> DB[("<b>Supabase</b><br/>PostgreSQL en la nube<br/>lectores · libros · prestamos")]
+    UI -- "enlace wa.me" --> WA["<b>WhatsApp</b><br/>recordatorio al lector"]
 ```
 
 | Capa | Archivo | Responsabilidad |

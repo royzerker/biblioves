@@ -11,7 +11,6 @@ La lógica de negocio (biblioteca.py) solo conoce la interfaz, no la implementac
 
 from __future__ import annotations
 
-import copy
 from abc import ABC, abstractmethod
 from datetime import date
 
@@ -155,9 +154,6 @@ class MemoriaRepositorio(Repositorio):
 
     def marcar_devuelto(self, prestamo):
         self._prestamos[prestamo.id]["fecha_devolucion"] = prestamo.fecha_devolucion
-
-    def copia(self) -> "MemoriaRepositorio":
-        return copy.deepcopy(self)
 
 
 # ---------------------------------------------------------------------------
