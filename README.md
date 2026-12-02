@@ -74,7 +74,7 @@ cp .env.example .env          # cambia POSTGRES_PASSWORD (y la misma clave en DA
 docker compose up -d --build
 ```
 
-- Aplicación: <http://localhost:8000>
+- Aplicación: <http://localhost:8000> (catálogo público; el personal y los lectores entran en `/login`)
 - Documentación de la API (Swagger): <http://localhost:8000/docs>
 
 La primera vez Docker crea las tablas con `db/schema.sql` y, con `SEMBRAR_DEMO=true`, carga el
@@ -88,6 +88,25 @@ docker compose down -v        # detener y borrar la base
 
 Si el puerto 5432 ya está ocupado en tu PC, cambia `DB_PORT` en `.env` (por ejemplo `5433`) y
 usa ese mismo puerto en `DATABASE_URL`.
+
+## Cuentas y roles
+
+| Rol | Entra a | Puede |
+|---|---|---|
+| Administrador | `/app` | Todo lo del bibliotecario y crear cuentas |
+| Bibliotecario | `/app` | Préstamos, devoluciones, vencidos, catálogo, lectores y panel |
+| Lector | `/my-account` | Ver sus préstamos y hasta cuándo devolverlos (usuario = su DNI) |
+
+Con `SEMBRAR_DEMO=true` se crean cuentas de prueba: `admin` / `admin123`, `bibliotecaria` / `biblio123`
+y los lectores `70123456` y `71234567` con `lector123`. En producción usa `SEMBRAR_DEMO=false` y define
+`ADMIN_CLAVE` y `BIBLIOVES_SECRETO` en `.env`.
+
+## Portadas
+
+Las portadas salen de [Open Library](https://openlibrary.org/developers/api) (gratis, sin clave). Al arrancar
+se buscan las que falten (`PORTADAS=false` lo desactiva) y también a mano:
+`python -m biblioves.portadas` desde `backend/`. Si una edición no es la correcta, en **Catálogo** se hace
+clic en la portada y se pega otro enlace.
 
 ## Aplicación de escritorio
 
@@ -147,8 +166,8 @@ TEST_DATABASE_URL=postgresql://biblioves:CLAVE@localhost:5432/biblioves_test pyt
 4. Pon un proxy con HTTPS delante del puerto `APP_PORT` (Caddy, Nginx o Cloudflare Tunnel).
    PostgreSQL solo escucha en `127.0.0.1` del servidor: no queda expuesto a Internet.
 
-> La API no tiene inicio de sesión: está pensada para la red de la biblioteca. Si la publicas en
-> Internet, protégela en el proxy (por ejemplo, Cloudflare Access o autenticación básica).
+> En producción usa `SEMBRAR_DEMO=false` y define `ADMIN_CLAVE` y `BIBLIOVES_SECRETO` en `.env`:
+> sin cuentas de prueba, solo el administrador entra y crea las demás.
 
 ## Datos de ejemplo
 

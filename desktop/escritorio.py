@@ -1,13 +1,4 @@
-"""BiblioVES de escritorio: abre el sistema en una ventana nativa de Windows/Linux.
-
-Levanta la API FastAPI (que también sirve la interfaz React compilada) en un hilo
-local y la muestra con pywebview, sin navegador ni barra de direcciones.
-
-    cd frontend && pnpm build        # una vez: genera frontend/dist
-    python desktop/escritorio.py     # desde la raíz del repositorio
-
-Usa la base de datos de DATABASE_URL (.env). Sin ella abre en modo demo.
-"""
+"""BiblioVES de escritorio: abre el sistema en una ventana nativa de Windows/Linux."""
 
 from __future__ import annotations
 
@@ -54,7 +45,7 @@ def main() -> None:
     webview.create_window("BiblioVES · Biblioteca Municipal Mario Vargas Llosa",
                           f"http://127.0.0.1:{puerto}", width=1280, height=800, min_size=(960, 640),
                           background_color="#0b0e16")
-    webview.start()          # bloquea hasta que se cierra la ventana
+    webview.start()
     servidor.should_exit = True
 
 

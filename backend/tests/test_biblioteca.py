@@ -49,7 +49,7 @@ def test_lector_y_libro_inexistentes(bib):
 
 def test_devolucion_libera_el_libro(bib):
     bib.registrar_prestamo("70123456", "L002", HOY)
-    p = bib.registrar_devolucion("l002", HOY + timedelta(days=3))  # código en minúsculas
+    p = bib.registrar_devolucion("l002", HOY + timedelta(days=3))
     assert p.devuelto_a_tiempo()
     assert bib.repo.obtener_libro("L002").esta_disponible()
     with pytest.raises(ValueError, match="no tiene un préstamo activo"):
@@ -79,9 +79,9 @@ def test_buscar_libros(bib):
 
 def test_indicadores_funcionales(bib):
     bib.registrar_prestamo("70123456", "L002", HOY)
-    bib.registrar_devolucion("L002", HOY + timedelta(days=20))  # tarde (14 días)
+    bib.registrar_devolucion("L002", HOY + timedelta(days=20))
     bib.registrar_prestamo("70123456", "L002", HOY + timedelta(days=20))
-    bib.registrar_devolucion("L002", HOY + timedelta(days=25))  # a tiempo
+    bib.registrar_devolucion("L002", HOY + timedelta(days=25))
     bib.registrar_prestamo("71234567", "L001", HOY)
     prestamos = bib.repo.listar_prestamos()
 

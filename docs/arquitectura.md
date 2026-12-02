@@ -202,14 +202,23 @@ Documentación interactiva (Swagger) en `/docs` con el backend en marcha.
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/api/estado` | Repositorio activo (PostgreSQL o demo) y totales. |
-| GET / POST | `/api/libros?q=` | Buscar en el catálogo / agregar un libro. |
-| GET / POST | `/api/lectores` | Listar / registrar lector (menor con apoderado). |
-| GET | `/api/lectores/{dni}/prestamos` | Historial de un lector. |
-| GET | `/api/prestamos?estado=todos\|activos\|vencidos` | Préstamos con su enlace de WhatsApp. |
-| POST | `/api/prestamos` | Registrar préstamo `{dni, codigo}`. |
-| POST | `/api/devoluciones` | Registrar devolución `{codigo}`. |
-| GET | `/api/indicadores` | Resumen, más prestados, por género y por tipo de lector. |
+| POST | `/api/session` | Iniciar sesión `{usuario, clave}` → token. Público. |
+| GET | `/api/session` | Cuenta de la sesión actual. |
+| GET | `/api/me/loans` | Préstamos del lector que inició sesión. Lector. |
+| GET / POST | `/api/accounts` | Listar / crear cuentas. Administrador. |
+| GET | `/api/status` | Repositorio activo (PostgreSQL o demo) y totales. Público. |
+| GET / POST | `/api/books?q=` | Buscar en el catálogo (público) / agregar un libro (busca su portada). |
+| GET | `/api/books/featured` | Títulos más pedidos. Público. |
+| PATCH | `/api/books/{codigo}/cover` | Cambiar la portada (vacía = buscar otra vez en Open Library). |
+| GET / POST | `/api/readers` | Listar / registrar lector (menor con apoderado). |
+| GET | `/api/readers/{dni}/loans` | Historial de un lector. |
+| GET | `/api/loans?status=all\|active\|overdue` | Préstamos con su enlace de WhatsApp. |
+| POST | `/api/loans` | Registrar préstamo `{dni, codigo}`. |
+| POST | `/api/returns` | Registrar devolución `{codigo}`. |
+| GET | `/api/stats` | Resumen, más prestados, por género y por tipo de lector. |
+
+Las demás rutas son del mostrador (administrador o bibliotecario) y piden `Authorization: Bearer <token>`:
+sin sesión responden **401** y con un rol sin permiso **403**.
 
 Una regla incumplida (libro ocupado, lector con vencido, DNI duplicado…) responde **400** con el
 motivo en `detail`; un dato con formato inválido responde **422**.

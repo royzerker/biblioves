@@ -1,10 +1,4 @@
-"""Prueba de integración contra PostgreSQL real (el contenedor Docker).
-
-Se omite si no está definida TEST_DATABASE_URL. Para ejecutarla:
-
-    docker compose up -d db
-    TEST_DATABASE_URL=postgresql://biblioves:biblioves@localhost:5432/biblioves pytest
-"""
+"""Prueba de integración contra PostgreSQL real (el contenedor Docker)."""
 
 import os
 from datetime import date
@@ -24,7 +18,7 @@ def bib():
     from biblioves.repositorio import PostgresRepositorio
 
     with psycopg.connect(URL) as con:
-        con.execute("TRUNCATE prestamos, libros, lectores RESTART IDENTITY")
+        con.execute("TRUNCATE cuentas, prestamos, libros, lectores RESTART IDENTITY")
     return Biblioteca(PostgresRepositorio(URL))
 
 

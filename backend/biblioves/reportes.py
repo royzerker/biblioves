@@ -1,8 +1,4 @@
-"""Indicadores de gestión con enfoque funcional.
-
-Todas son funciones puras: reciben la lista de préstamos y devuelven un resultado
-nuevo sin modificarla. Se usan map, filter, reduce y funciones lambda.
-"""
+"""Indicadores de gestión con enfoque funcional."""
 
 from __future__ import annotations
 
@@ -27,12 +23,10 @@ def porcentaje_devolucion_a_tiempo(prestamos) -> float:
 
 
 def prestamos_por_genero(prestamos) -> dict[str, int]:
-    """Cantidad de préstamos por género literario."""
     return dict(Counter(map(lambda p: p.libro.genero or "Sin género", prestamos)))
 
 
 def prestamos_por_tipo_lector(prestamos) -> dict[str, int]:
-    """Préstamos de adultos vs. menores."""
     return dict(Counter(map(lambda p: p.lector.TIPO, prestamos)))
 
 

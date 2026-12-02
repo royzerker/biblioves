@@ -1,13 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/sora";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: 'Sora Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-warm: var(--warm);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,41 +50,41 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* BiblioVES "Tinta y ámbar": azul tinta de fondo y la luz ámbar de una lámpara de lectura. */
+/* Paleta "Emerald Glow" de Therianly: un acento verde, superficies planas. */
 .dark {
-  --background: #0b0e16;
-  --foreground: #eef0f6;
-  --card: #121725;
-  --card-foreground: #eef0f6;
-  --popover: #161c2c;
-  --popover-foreground: #eef0f6;
-  --primary: #f2b44b;
-  --primary-foreground: #1a1206;
-  --secondary: #1e2538;
-  --secondary-foreground: #eef0f6;
-  --muted: #171d2d;
-  --muted-foreground: #98a0b6;
-  --accent: #1e2538;
-  --accent-foreground: #eef0f6;
+  --background: #07110d;
+  --foreground: #eef7f1;
+  --card: #0f1d16;
+  --card-foreground: #eef7f1;
+  --popover: #132a20;
+  --popover-foreground: #eef7f1;
+  --primary: #35d58a;
+  --primary-foreground: #04150d;
+  --secondary: #17291f;
+  --secondary-foreground: #eef7f1;
+  --muted: #13231b;
+  --muted-foreground: #93ad9f;
+  --accent: #17291f;
+  --accent-foreground: #eef7f1;
   --destructive: #ff6b6b;
-  --border: #222a3e;
-  --input: #2b3550;
-  --ring: rgb(242 180 75 / 55%);
-  --chart-1: #f2b44b;
-  --chart-2: #5fb3f7;
+  --warm: #ffc857;
+  --border: #1b3226;
+  --input: #2b4d3b;
+  --ring: rgb(53 213 138 / 55%);
+  --chart-1: #35d58a;
+  --chart-2: #28c7b7;
   --chart-3: #a78bfa;
-  --chart-4: #4fd1a5;
+  --chart-4: #ffc857;
   --chart-5: #ff7a7a;
-  --radius: 0.9rem;
-  --glow: 0 6px 22px -6px rgb(242 180 75 / 55%);
-  --sidebar: #0e121d;
-  --sidebar-foreground: #eef0f6;
-  --sidebar-primary: #f2b44b;
-  --sidebar-primary-foreground: #1a1206;
-  --sidebar-accent: #171d2d;
-  --sidebar-accent-foreground: #eef0f6;
-  --sidebar-border: #171d2d;
-  --sidebar-ring: rgb(242 180 75 / 55%);
+  --radius: 1rem;
+  --sidebar: #0a1510;
+  --sidebar-foreground: #eef7f1;
+  --sidebar-primary: #35d58a;
+  --sidebar-primary-foreground: #04150d;
+  --sidebar-accent: #13231b;
+  --sidebar-accent-foreground: #eef7f1;
+  --sidebar-border: #13231b;
+  --sidebar-ring: rgb(53 213 138 / 55%);
 }
 
 @layer base {
@@ -97,9 +99,20 @@
   }
   html {
     @apply font-sans;
+    font-size: 17px;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
 }
 html, body, #root { height: 100%; }
 
 /* El DNI sugiere lectores (datalist) sin mostrar la flecha nativa del navegador */
 input[list]::-webkit-calendar-picker-indicator { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

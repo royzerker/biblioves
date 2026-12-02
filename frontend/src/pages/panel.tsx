@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlarmClock, BookOpenCheck, CheckCircle2, Hourglass, Library, MessageCircle } from 'lucide-react'
+import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -12,7 +12,7 @@ import { useIndicadores, usePrestamos } from '@/lib/consultas'
 import { plural } from '@/lib/format'
 
 const cantidad: ChartConfig = { cantidad: { label: 'Préstamos', color: 'var(--chart-1)' } }
-const COLORES = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
+const COLORES = ['var(--chart-1)', 'var(--input)']
 
 export default function Panel() {
   const { data, isLoading } = useIndicadores()
@@ -23,15 +23,15 @@ export default function Panel() {
     <>
       <PageHeader title="Panel" description="Cómo va el préstamo de libros en la biblioteca." />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <KpiCard label="Préstamos" value={data?.total} icon={Library} loading={isLoading} hint="Historial completo" />
-        <KpiCard label="En curso" value={data?.activos} icon={BookOpenCheck} loading={isLoading} hint="Libros fuera de la biblioteca" />
-        <KpiCard label="Vencidos" value={data?.vencidos} icon={AlarmClock} loading={isLoading} tono="alerta" hint="Pasaron su fecha límite" />
-        <KpiCard label="Devueltos a tiempo" value={data?.a_tiempo} suffix="%" icon={CheckCircle2} loading={isLoading} tono="bien" hint="Sobre los ya devueltos" />
-        <KpiCard label="Retraso promedio" value={data?.retraso_promedio} suffix=" días" icon={Hourglass} loading={isLoading} hint="Entre los que se pasaron" />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-2 lg:grid-cols-5">
+        <KpiCard label="Préstamos" value={data?.total} loading={isLoading} hint="Historial completo" />
+        <KpiCard label="En curso" value={data?.activos} loading={isLoading} hint="Libros fuera de la biblioteca" />
+        <KpiCard label="Vencidos" value={data?.vencidos} loading={isLoading} tono="alerta" hint="Pasaron su fecha límite" />
+        <KpiCard label="Devueltos a tiempo" value={data?.a_tiempo} suffix="%" loading={isLoading} tono="bien" hint="Sobre los ya devueltos" />
+        <KpiCard label="Retraso promedio" value={data?.retraso_promedio} suffix=" días" loading={isLoading} hint="Entre los que se pasaron" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Libros más prestados</CardTitle>
@@ -63,14 +63,14 @@ export default function Panel() {
                   <PieChart>
                     <ChartTooltip content={<ChartTooltipContent nameKey="nombre" hideIndicator />} />
                     <Pie data={tipos} dataKey="cantidad" nameKey="nombre" innerRadius={52} strokeWidth={4} stroke="var(--card)">
-                      {tipos.map((t, i) => <Cell key={t.nombre} fill={COLORES[i + 1]} />)}
+                      {tipos.map((t, i) => <Cell key={t.nombre} fill={COLORES[i]} />)}
                     </Pie>
                   </PieChart>
                 </ChartContainer>
                 <div className="mt-3 flex justify-center gap-4 text-sm">
                   {tipos.map((t, i) => (
                     <span key={t.nombre} className="inline-flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-full" style={{ background: COLORES[i + 1] }} />
+                      <span className="size-2.5 rounded-full" style={{ background: COLORES[i] }} />
                       {t.nombre} <span className="tabular-nums text-muted-foreground">{t.cantidad}</span>
                     </span>
                   ))}
@@ -81,7 +81,7 @@ export default function Panel() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Préstamos por género</CardTitle>
@@ -94,7 +94,7 @@ export default function Panel() {
                   <XAxis dataKey="nombre" tickLine={false} axisLine={false} interval={0} fontSize={11} />
                   <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} />
                   <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
-                  <Bar dataKey="cantidad" fill="var(--chart-2)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="cantidad" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ChartContainer>
             )}
@@ -112,15 +112,15 @@ export default function Panel() {
               <div key={p.id} className="flex items-center gap-3">
                 <Iniciales nombre={p.lector.nombre} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.lector.nombre}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.libro.titulo}</p>
+                  <p className="truncate font-medium">{p.lector.nombre}</p>
+                  <p className="truncate text-sm text-muted-foreground">{p.libro.titulo}</p>
                 </div>
-                <span className="text-xs font-medium text-destructive tabular-nums">{plural(p.dias_retraso, 'día', 'días')}</span>
+                <span className="text-sm font-medium text-destructive tabular-nums">{plural(p.dias_retraso, 'día', 'días')}</span>
               </div>
             ))}
             {!!vencidos.data?.length && (
-              <Button asChild variant="outline" size="sm" className="w-full">
-                <Link to="/vencidos"><MessageCircle /> Enviar recordatorios</Link>
+              <Button asChild variant="outline" className="w-full">
+                <Link to="/app/overdue"><MessageCircle /> Enviar recordatorios</Link>
               </Button>
             )}
           </CardContent>

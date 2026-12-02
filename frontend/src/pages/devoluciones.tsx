@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { History, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -37,7 +36,7 @@ export default function Devoluciones() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Por recibir</CardTitle>
@@ -49,10 +48,10 @@ export default function Devoluciones() {
                 <TableBody>
                   {activos.data?.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="pl-6 font-mono text-xs text-muted-foreground">{p.libro.codigo}</TableCell>
+                      <TableCell className="pl-6 font-mono text-sm text-muted-foreground">{p.libro.codigo}</TableCell>
                       <TableCell>
                         <p className="max-w-56 truncate font-medium">{p.libro.titulo}</p>
-                        <p className="text-xs text-muted-foreground">{p.lector.nombre} · vence {fecha(p.fecha_limite)}</p>
+                        <p className="text-sm text-muted-foreground">{p.lector.nombre} · vence {fecha(p.fecha_limite)}</p>
                       </TableCell>
                       <TableCell className="pr-6 text-right">
                         <Button size="sm" variant={p.vencido ? 'destructive' : 'outline'} disabled={devolver.isPending}
@@ -88,13 +87,13 @@ export default function Devoluciones() {
                     <TableRow key={p.id}>
                       <TableCell className="pl-6">
                         <p className="max-w-52 truncate font-medium">{p.libro.titulo}</p>
-                        <p className="text-xs text-muted-foreground">{p.lector.nombre}</p>
+                        <p className="text-sm text-muted-foreground">{p.lector.nombre}</p>
                       </TableCell>
                       <TableCell className="tabular-nums">{fecha(p.fecha_devolucion)}</TableCell>
                       <TableCell className="pr-6 text-right">
                         {p.dias_retraso > 0
-                          ? <Badge variant="destructive">{plural(p.dias_retraso, 'día', 'días')} tarde</Badge>
-                          : <Badge className="bg-emerald-500/12 text-emerald-300">A tiempo</Badge>}
+                          ? <span className="text-sm font-medium text-destructive">{plural(p.dias_retraso, 'día', 'días')} tarde</span>
+                          : <span className="text-sm text-primary">A tiempo</span>}
                       </TableCell>
                     </TableRow>
                   ))}

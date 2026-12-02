@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 export default function Prestamos() {
   const [params] = useSearchParams()
   const [dni, setDni] = useState('')
-  const [codigo, setCodigo] = useState(params.get('libro') ?? '')
+  const [codigo, setCodigo] = useState(params.get('book') ?? '')
   const lectores = useLectores()
   const libros = useLibros()
   const activos = usePrestamos('activos')
@@ -35,7 +35,7 @@ export default function Prestamos() {
     <>
       <PageHeader title="Préstamos" description="Registra la salida de un libro: el sistema calcula la fecha límite según el tipo de lector." />
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Nuevo préstamo</CardTitle>
@@ -60,7 +60,7 @@ export default function Prestamos() {
                   <SelectContent>
                     {disponibles.map((b) => (
                       <SelectItem key={b.codigo} value={b.codigo}>
-                        <span className="font-mono text-xs text-muted-foreground">{b.codigo}</span> {b.titulo}
+                        <span className="font-mono text-sm text-muted-foreground">{b.codigo}</span> {b.titulo}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -141,7 +141,7 @@ function LectorElegido({ dni, nombre, tipo, apoderado }: { dni: string; nombre?:
       <Iniciales nombre={nombre} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{nombre}</p>
-        {apoderado && <p className="truncate text-xs text-muted-foreground">Apoderado: {apoderado}</p>}
+        {apoderado && <p className="truncate text-sm text-muted-foreground">Apoderado: {apoderado}</p>}
       </div>
       <TipoLectorBadge tipo={tipo} />
     </div>

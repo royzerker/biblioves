@@ -1,40 +1,44 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import type { EstadoLibro, TipoLector } from '@/lib/api'
+import type { EstadoLibro, Prestamo, TipoLector } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 export function EstadoLibroBadge({ estado }: { estado: EstadoLibro }) {
-  return estado === 'DISPONIBLE'
-    ? <Badge className="bg-emerald-500/12 text-emerald-300">Disponible</Badge>
-    : <Badge className="bg-amber-500/12 text-amber-300">Prestado</Badge>
+  const libre = estado === 'DISPONIBLE'
+  return (
+    <span className="inline-flex items-center gap-2 text-sm">
+      <span className={cn('size-2 rounded-full', libre ? 'bg-primary' : 'bg-warm')} aria-hidden />
+      <span className={libre ? 'text-foreground' : 'text-muted-foreground'}>{libre ? 'Disponible' : 'Prestado'}</span>
+    </span>
+  )
 }
 
 export function TipoLectorBadge({ tipo }: { tipo: TipoLector }) {
-  return tipo === 'MENOR'
-    ? <Badge variant="outline" className="border-sky-500/30 text-sky-300">Menor · 7 días</Badge>
-    : <Badge variant="outline">Adulto · 14 días</Badge>
+  return <span className="text-sm text-muted-foreground">{tipo === 'MENOR' ? 'Menor · 7 días' : 'Adulto · 14 días'}</span>
 }
 
-/** Mensaje centrado cuando una lista no tiene filas. */
 export function Vacio({ icon: Icon, titulo, children, className }: { icon: LucideIcon; titulo: string; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-2 px-6 py-12 text-center', className)}>
-      <div className="flex size-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-        <Icon className="size-5" aria-hidden />
-      </div>
-      <p className="font-medium">{titulo}</p>
-      {children && <p className="max-w-sm text-sm text-muted-foreground">{children}</p>}
+    <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-14 text-center', className)}>
+      <Icon className="size-7 text-muted-foreground" aria-hidden />
+      <p className="font-heading text-lg font-medium">{titulo}</p>
+      {children && <p className="max-w-sm text-muted-foreground">{children}</p>}
     </div>
   )
 }
 
-/** Avatar con iniciales del lector. */
 export function Iniciales({ nombre, className }: { nombre: string; className?: string }) {
   const ini = nombre.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
   return (
-    <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold', className)} aria-hidden>
+    <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold', className)} aria-hidden>
       {ini}
     </span>
   )
+}
+
+export function EstadoPrestamo({ p }: { p: Pick<Prestamo, 'activo' | 'vencido' | 'dias_retraso'> }) {
+  const [texto, tono] = p.activo
+    ? p.vencido ? [`Vencido hace ${p.dias_retraso} d`, 'text-destructive'] : ['En curso', 'text-warm']
+    : p.dias_retraso > 0 ? [`Devuelto ${p.dias_retraso} d tarde`, 'text-destructive'] : ['Devuelto a tiempo', 'text-primary']
+  return <span className={cn('shrink-0 text-sm font-medium', tono)}>{texto}</span>
 }

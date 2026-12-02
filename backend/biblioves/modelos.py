@@ -1,13 +1,4 @@
-"""Modelo de clases de BiblioVES (Programación Orientada a Objetos).
-
-Aquí viven las entidades del proceso de préstamo. Los cuatro pilares de la POO:
-
-- Abstracción:     Persona y Lector son clases abstractas (ABC + @abstractmethod).
-- Encapsulamiento: los datos personales (_dni, _nombre, _telefono) son protegidos
-                   y se exponen solo con propiedades de lectura.
-- Herencia:        Persona → Bibliotecario / Lector → LectorAdulto / LectorMenor.
-- Polimorfismo:    cada tipo de lector define su plazo con dias_prestamo().
-"""
+"""Modelo de clases de BiblioVES (Programación Orientada a Objetos)."""
 
 from __future__ import annotations
 
@@ -15,7 +6,6 @@ from abc import ABC, abstractmethod
 from datetime import date, timedelta
 from urllib.parse import quote
 
-# Estados posibles de un libro (coinciden con el CHECK de la tabla libros)
 DISPONIBLE = "DISPONIBLE"
 PRESTADO = "PRESTADO"
 
@@ -28,7 +18,7 @@ class Persona(ABC):
             raise ValueError("El DNI debe tener 8 dígitos")
         if not nombre.strip():
             raise ValueError("El nombre es obligatorio")
-        # Atributos protegidos (encapsulamiento): no se modifican desde fuera
+        # Encapsulamiento: atributos protegidos, solo lectura desde fuera.
         self._dni = dni
         self._nombre = nombre.strip()
         self._telefono = telefono.strip()
@@ -46,8 +36,7 @@ class Persona(ABC):
         return self._telefono
 
     @abstractmethod
-    def descripcion(self) -> str:
-        """Cada subclase decide cómo se describe."""
+    def descripcion(self) -> str: ...
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self._dni!r}, {self._nombre!r})"
@@ -67,7 +56,6 @@ class Bibliotecario(Persona):
 class Lector(Persona):
     """Vecino que se lleva libros. Cada subtipo define su plazo (polimorfismo)."""
 
-    #: Valor que se guarda en la columna lectores.tipo
     TIPO = ""
 
     @abstractmethod
@@ -117,7 +105,7 @@ class Libro:
     """Ejemplar del catálogo con su estado (Disponible / Prestado)."""
 
     def __init__(self, codigo: str, titulo: str, autor: str = "", genero: str = "",
-                 estado: str = DISPONIBLE):
+                 estado: str = DISPONIBLE, portada: str = ""):
         if not codigo.strip() or not titulo.strip():
             raise ValueError("Código y título son obligatorios")
         self.codigo = codigo.strip().upper()
@@ -125,6 +113,7 @@ class Libro:
         self.autor = autor.strip()
         self.genero = genero.strip()
         self.estado = estado
+        self.portada = portada.strip()
 
     def esta_disponible(self) -> bool:
         return self.estado == DISPONIBLE
@@ -191,3 +180,82 @@ class Notificador:
         if len(telefono) == 9:  # celular peruano sin código de país
             telefono = "51" + telefono
         return f"https://wa.me/{telefono}?text={quote(Notificador.mensaje(prestamo))}"
+
+
+ADMIN = "ADMIN"
+BIBLIOTECARIO = "BIBLIOTECARIO"
+LECTOR = "LECTOR"
+
+
+class Cuenta(ABC):
+    """Clase abstracta: quien inicia sesión en BiblioVES."""
+
+    ROL = ""
+
+    def __init__(self, usuario: str, nombre: str, clave_hash: str, dni: str = ""):
+        usuario = usuario.strip().lower()
+        if not (3 <= len(usuario) <= 30) or not all(c.isalnum() or c in "._-" for c in usuario):
+            raise ValueError("El usuario debe tener de 3 a 30 letras, números, punto, guion o guion bajo")
+        if not nombre.strip():
+            raise ValueError("El nombre es obligatorio")
+        self._usuario = usuario
+        self.nombre = nombre.strip()
+        self._clave_hash = clave_hash
+        self.dni = dni.strip()
+
+    @property
+    def usuario(self) -> str:
+        return self._usuario
+
+    @property
+    def clave_hash(self) -> str:
+        return self._clave_hash
+
+    @abstractmethod
+    def permisos(self) -> set[str]: ...
+
+    def puede(self, accion: str) -> bool:
+        return accion in self.permisos()
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.usuario!r})"
+
+
+class CuentaLector(Cuenta):
+    """El vecino que consulta sus propios préstamos."""
+
+    ROL = LECTOR
+
+    def __init__(self, usuario: str, nombre: str, clave_hash: str, dni: str = ""):
+        super().__init__(usuario, nombre, clave_hash, dni)
+        if not (len(self.dni) == 8 and self.dni.isdigit()):
+            raise ValueError("La cuenta de lector necesita el DNI del lector (8 dígitos)")
+
+    def permisos(self) -> set[str]:
+        return {"ver_catalogo", "ver_mis_prestamos"}
+
+
+class CuentaBibliotecario(Cuenta):
+    """Atiende el mostrador: préstamos, devoluciones, catálogo y lectores."""
+
+    ROL = BIBLIOTECARIO
+
+    def permisos(self) -> set[str]:
+        return {"ver_catalogo", "atender_mostrador", "ver_indicadores"}
+
+
+class CuentaAdministrador(CuentaBibliotecario):
+    """Todo lo del bibliotecario y además gestiona las cuentas (herencia)."""
+
+    ROL = ADMIN
+
+    def permisos(self) -> set[str]:
+        return super().permisos() | {"gestionar_cuentas"}
+
+
+def crear_cuenta(rol: str, usuario: str, nombre: str, clave_hash: str, dni: str = "") -> Cuenta:
+    """Fábrica: crea la cuenta del rol guardado en la BD."""
+    clases = {c.ROL: c for c in (CuentaAdministrador, CuentaBibliotecario, CuentaLector)}
+    if rol not in clases:
+        raise ValueError(f"Rol desconocido: {rol}")
+    return clases[rol](usuario, nombre, clave_hash, dni)

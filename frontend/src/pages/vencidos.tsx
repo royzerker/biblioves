@@ -36,12 +36,12 @@ export default function Vencidos() {
                 <TableBody>
                   {ordenados.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="py-3 pl-6">
+                      <TableCell className="pl-6">
                         <div className="flex items-center gap-2.5">
                           <Iniciales nombre={p.lector.nombre} />
                           <div>
                             <p className="font-medium">{p.lector.nombre}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm text-muted-foreground">
                               {p.lector.apoderado ? `Apoderado: ${p.lector.apoderado}` : `DNI ${p.lector.dni}`}
                             </p>
                           </div>
@@ -56,7 +56,7 @@ export default function Vencidos() {
                             <a href={p.whatsapp} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>
                           </Button>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneOff className="size-3.5" /> Sin teléfono</span>
+                          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><PhoneOff className="size-3.5" /> Sin teléfono</span>
                         )}
                       </TableCell>
                     </TableRow>

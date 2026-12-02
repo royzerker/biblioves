@@ -1,28 +1,16 @@
-"""Acceso a datos: convierte filas de la base de datos en objetos del dominio.
-
-`Repositorio` es una clase abstracta con dos implementaciones (polimorfismo):
-
-- PostgresRepositorio: PostgreSQL (contenedor Docker publicado en el servidor).
-                       Es el que usa la biblioteca.
-- MemoriaRepositorio:  datos en memoria, para las pruebas automáticas y el modo demo
-                       cuando no hay DATABASE_URL configurada.
-
-La lógica de negocio (biblioteca.py) solo conoce la interfaz, no la implementación.
-"""
+"""Acceso a datos: convierte filas de la base de datos en objetos del dominio."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from .modelos import Lector, LectorMenor, Libro, Prestamo, crear_lector
+from .modelos import Cuenta, Lector, LectorMenor, Libro, Prestamo, crear_cuenta, crear_lector
 
 
 class Repositorio(ABC):
-    """Interfaz común de persistencia."""
 
     nombre = "abstracto"
 
-    # --- Lectores ---
     @abstractmethod
     def obtener_lector(self, dni: str) -> Lector | None: ...
 
@@ -32,7 +20,6 @@ class Repositorio(ABC):
     @abstractmethod
     def guardar_lector(self, lector: Lector) -> None: ...
 
-    # --- Libros ---
     @abstractmethod
     def obtener_libro(self, codigo: str) -> Libro | None: ...
 
@@ -45,7 +32,6 @@ class Repositorio(ABC):
     @abstractmethod
     def actualizar_estado_libro(self, libro: Libro) -> None: ...
 
-    # --- Préstamos ---
     @abstractmethod
     def listar_prestamos(self) -> list[Prestamo]: ...
 
@@ -55,10 +41,15 @@ class Repositorio(ABC):
     @abstractmethod
     def marcar_devuelto(self, prestamo: Prestamo) -> None: ...
 
+    @abstractmethod
+    def obtener_cuenta(self, usuario: str) -> Cuenta | None: ...
 
-# ---------------------------------------------------------------------------
-# Conversión fila ↔ objeto (compartida por las implementaciones)
-# ---------------------------------------------------------------------------
+    @abstractmethod
+    def listar_cuentas(self) -> list[Cuenta]: ...
+
+    @abstractmethod
+    def guardar_cuenta(self, cuenta: Cuenta) -> None: ...
+
 
 def lector_desde_fila(f: dict) -> Lector:
     return crear_lector(f["tipo"], f["dni"], f["nombre"], f.get("telefono") or "",
@@ -77,17 +68,23 @@ def lector_a_fila(l: Lector) -> dict:
 
 def libro_desde_fila(f: dict) -> Libro:
     return Libro(f["codigo"], f["titulo"], f.get("autor") or "", f.get("genero") or "",
-                 f.get("estado") or "DISPONIBLE")
+                 f.get("estado") or "DISPONIBLE", f.get("portada") or "")
+
+
+def cuenta_desde_fila(f: dict) -> Cuenta:
+    return crear_cuenta(f["rol"], f["usuario"], f["nombre"], f["clave_hash"], f.get("dni_lector") or "")
+
+
+def cuenta_a_fila(c: Cuenta) -> dict:
+    return {"usuario": c.usuario, "nombre": c.nombre, "rol": c.ROL, "clave_hash": c.clave_hash,
+            "dni_lector": c.dni or None}
 
 
 def libro_a_fila(b: Libro) -> dict:
     return {"codigo": b.codigo, "titulo": b.titulo, "autor": b.autor or None,
-            "genero": b.genero or None, "estado": b.estado}
+            "genero": b.genero or None, "estado": b.estado,
+            "portada": b.portada or None}
 
-
-# ---------------------------------------------------------------------------
-# Implementación en memoria
-# ---------------------------------------------------------------------------
 
 class MemoriaRepositorio(Repositorio):
     """Guarda todo en diccionarios. Devuelve copias, como lo haría una BD real."""
@@ -98,6 +95,7 @@ class MemoriaRepositorio(Repositorio):
         self._lectores: dict[str, dict] = {}
         self._libros: dict[str, dict] = {}
         self._prestamos: dict[int, dict] = {}
+        self._cuentas: dict[str, dict] = {}
         self._siguiente_id = 1
 
     def obtener_lector(self, dni):
@@ -149,17 +147,19 @@ class MemoriaRepositorio(Repositorio):
     def marcar_devuelto(self, prestamo):
         self._prestamos[prestamo.id]["fecha_devolucion"] = prestamo.fecha_devolucion
 
+    def obtener_cuenta(self, usuario):
+        fila = self._cuentas.get(usuario.strip().lower())
+        return cuenta_desde_fila(fila) if fila else None
 
-# ---------------------------------------------------------------------------
-# Implementación en PostgreSQL (Docker)
-# ---------------------------------------------------------------------------
+    def listar_cuentas(self):
+        return [cuenta_desde_fila(f) for f in sorted(self._cuentas.values(), key=lambda f: f["usuario"])]
+
+    def guardar_cuenta(self, cuenta):
+        self._cuentas[cuenta.usuario] = cuenta_a_fila(cuenta)
+
 
 class PostgresRepositorio(Repositorio):
-    """Lee y escribe en las tablas lectores, libros y prestamos de PostgreSQL.
-
-    Cada operación usa una conexión corta (with): si el servidor se reinicia, la
-    siguiente operación vuelve a conectarse sin que la aplicación se caiga.
-    """
+    """Lee y escribe en las tablas lectores, libros y prestamos de PostgreSQL."""
 
     nombre = "PostgreSQL (Docker)"
 
@@ -167,7 +167,7 @@ class PostgresRepositorio(Repositorio):
     _SQL_PRESTAMOS = """
         SELECT p.id, p.fecha_prestamo, p.fecha_limite, p.fecha_devolucion,
                l.dni, l.nombre, l.telefono, l.tipo, l.apoderado,
-               b.codigo, b.titulo, b.autor, b.genero, b.estado
+               b.codigo, b.titulo, b.autor, b.genero, b.estado, b.portada
         FROM prestamos p
         JOIN lectores l ON l.dni = p.dni_lector
         JOIN libros b   ON b.codigo = p.codigo_libro
@@ -181,8 +181,22 @@ class PostgresRepositorio(Repositorio):
         self._psycopg = psycopg
         self._dict_row = dict_row
         self._url = url
-        with self._conectar():  # falla aquí (y no a mitad de uso) si la URL es incorrecta
-            pass
+        with self._conectar() as con:  # falla aquí (y no a mitad de uso) si la URL es incorrecta
+            con.execute(self._SQL_CUENTAS)
+            con.execute("ALTER TABLE libros ADD COLUMN IF NOT EXISTS portada VARCHAR(300)")
+
+    # Igual que en db/schema.sql: crea la tabla en bases anteriores a las cuentas.
+    _SQL_CUENTAS = """
+        CREATE TABLE IF NOT EXISTS cuentas (
+          usuario     VARCHAR(30)  PRIMARY KEY CHECK (usuario ~ '^[a-z0-9._-]{3,30}$'),
+          nombre      VARCHAR(100) NOT NULL,
+          rol         VARCHAR(15)  NOT NULL CHECK (rol IN ('ADMIN', 'BIBLIOTECARIO', 'LECTOR')),
+          clave_hash  VARCHAR(200) NOT NULL,
+          dni_lector  VARCHAR(8)   REFERENCES lectores(dni),
+          creado_en   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+          CONSTRAINT lector_con_dni CHECK (rol <> 'LECTOR' OR dni_lector IS NOT NULL)
+        )
+    """
 
     def _conectar(self):
         return self._psycopg.connect(self._url, row_factory=self._dict_row, connect_timeout=5)
@@ -192,7 +206,7 @@ class PostgresRepositorio(Repositorio):
             return con.execute(sql, params).fetchall()
 
     def _escribir(self, sql: str, params: tuple = ()) -> dict | None:
-        with self._conectar() as con:  # el with confirma (commit) o revierte (rollback)
+        with self._conectar() as con:
             cur = con.execute(sql, params)
             return cur.fetchone() if cur.description else None
 
@@ -223,11 +237,11 @@ class PostgresRepositorio(Repositorio):
     def guardar_libro(self, libro):
         f = libro_a_fila(libro)
         self._escribir(
-            """INSERT INTO libros (codigo, titulo, autor, genero, estado)
-               VALUES (%s, %s, %s, %s, %s)
+            """INSERT INTO libros (codigo, titulo, autor, genero, estado, portada)
+               VALUES (%s, %s, %s, %s, %s, %s)
                ON CONFLICT (codigo) DO UPDATE SET titulo = EXCLUDED.titulo, autor = EXCLUDED.autor,
-                   genero = EXCLUDED.genero, estado = EXCLUDED.estado""",
-            (f["codigo"], f["titulo"], f["autor"], f["genero"], f["estado"]),
+                   genero = EXCLUDED.genero, estado = EXCLUDED.estado, portada = EXCLUDED.portada""",
+            (f["codigo"], f["titulo"], f["autor"], f["genero"], f["estado"], f["portada"]),
         )
 
     def actualizar_estado_libro(self, libro):
@@ -253,3 +267,20 @@ class PostgresRepositorio(Repositorio):
     def marcar_devuelto(self, prestamo):
         self._escribir("UPDATE prestamos SET fecha_devolucion = %s WHERE id = %s",
                        (prestamo.fecha_devolucion, prestamo.id))
+
+    def obtener_cuenta(self, usuario):
+        filas = self._leer("SELECT * FROM cuentas WHERE usuario = %s", (usuario.strip().lower(),))
+        return cuenta_desde_fila(filas[0]) if filas else None
+
+    def listar_cuentas(self):
+        return [cuenta_desde_fila(f) for f in self._leer("SELECT * FROM cuentas ORDER BY rol, usuario")]
+
+    def guardar_cuenta(self, cuenta):
+        f = cuenta_a_fila(cuenta)
+        self._escribir(
+            """INSERT INTO cuentas (usuario, nombre, rol, clave_hash, dni_lector)
+               VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT (usuario) DO UPDATE SET nombre = EXCLUDED.nombre, rol = EXCLUDED.rol,
+                   clave_hash = EXCLUDED.clave_hash, dni_lector = EXCLUDED.dni_lector""",
+            (f["usuario"], f["nombre"], f["rol"], f["clave_hash"], f["dni_lector"]),
+        )

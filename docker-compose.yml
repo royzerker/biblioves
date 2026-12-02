@@ -1,7 +1,4 @@
-# BiblioVES: PostgreSQL + aplicación (API FastAPI que también sirve la interfaz React).
-#   cp .env.example .env   # y cambiar POSTGRES_PASSWORD
-#   docker compose up -d --build
-#   → http://localhost:8000   (API en /api, documentación en /docs)
+# cp .env.example .env && docker compose up -d --build  →  http://localhost:8000
 
 services:
   db:
@@ -35,6 +32,10 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-biblioves}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-biblioves}
       SEMBRAR_DEMO: ${SEMBRAR_DEMO:-true}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_CLAVE: ${ADMIN_CLAVE:-}
+      BIBLIOVES_SECRETO: ${BIBLIOVES_SECRETO:-}
+      PORTADAS: ${PORTADAS:-true}
       TZ: ${TZ:-America/Lima}
     ports:
       - "${APP_PORT:-8000}:8000"

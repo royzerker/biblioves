@@ -1,17 +1,10 @@
-"""Datos de ejemplo: catálogo, lectores y un historial de préstamos.
-
-Se usan en el modo demo (sin base de datos) y para poblar PostgreSQL:
-
-    python -m biblioves.datos_demo      # carga los datos en la base de DATABASE_URL (.env)
-
-Los DNI y teléfonos son ficticios.
-"""
+"""Datos de ejemplo: catálogo, lectores y un historial de préstamos."""
 
 from __future__ import annotations
 
 from datetime import date, timedelta
 
-from .modelos import LectorAdulto, LectorMenor, Libro, Prestamo
+from .modelos import LectorAdulto, LectorMenor, Libro, Prestamo, crear_cuenta
 from .repositorio import Repositorio
 
 LIBROS = [
@@ -42,6 +35,14 @@ LECTORES = [
     LectorMenor("76789012", "Mateo Salas", "945678123", "Ana Salas"),
 ]
 
+# Cuentas de prueba (rol, usuario, nombre, contraseña, dni del lector)
+CUENTAS = [
+    ("ADMIN", "admin", "Administración BiblioVES", "admin123", ""),
+    ("BIBLIOTECARIO", "bibliotecaria", "Rosa Villanueva", "biblio123", ""),
+    ("LECTOR", "70123456", "Carmen Quispe", "lector123", "70123456"),
+    ("LECTOR", "71234567", "Diego Mendoza", "lector123", "71234567"),
+]
+
 # (dni, código, días atrás del préstamo, días que tardó en devolver | None = sigue prestado)
 HISTORIAL = [
     ("70123456", "L002", 60, 10), ("71234567", "L001", 55, 6), ("72345678", "L008", 50, 20),
@@ -49,9 +50,8 @@ HISTORIAL = [
     ("76789012", "L004", 38, 9), ("70123456", "L013", 35, 13), ("71234567", "L012", 30, 7),
     ("72345678", "L002", 28, 16), ("73456789", "L001", 25, 4), ("74567890", "L005", 24, 10),
     ("75678901", "L008", 22, 11), ("76789012", "L012", 20, 6),
-    # Activos: dos vencidos (para la lista de vencidos) y tres al día
-    ("74567890", "L006", 20, None),  # adulto, 14 días → vencido hace 6
-    ("76789012", "L009", 10, None),  # menor, 7 días → vencido hace 3
+    ("74567890", "L006", 20, None),
+    ("76789012", "L009", 10, None),
     ("70123456", "L007", 3, None),
     ("73456789", "L004", 2, None),
     ("72345678", "L011", 1, None),
@@ -59,7 +59,6 @@ HISTORIAL = [
 
 
 def cargar(repo: Repositorio, hoy: date | None = None) -> None:
-    """Escribe el catálogo, los lectores y el historial en el repositorio dado."""
     hoy = hoy or date.today()
     libros = {codigo: Libro(codigo, titulo, autor, genero) for codigo, titulo, autor, genero in LIBROS}
     for libro in libros.values():
@@ -75,6 +74,15 @@ def cargar(repo: Repositorio, hoy: date | None = None) -> None:
         libros[codigo].estado = "PRESTADO" if devolucion is None else "DISPONIBLE"
     for libro in libros.values():
         repo.actualizar_estado_libro(libro)
+    cargar_cuentas(repo)
+
+
+def cargar_cuentas(repo: Repositorio) -> None:
+    from .seguridad import hash_clave
+
+    for rol, usuario, nombre, clave, dni in CUENTAS:
+        if repo.obtener_cuenta(usuario) is None and (not dni or repo.obtener_lector(dni)):
+            repo.guardar_cuenta(crear_cuenta(rol, usuario, nombre, hash_clave(clave), dni))
 
 
 if __name__ == "__main__":

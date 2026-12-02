@@ -1,6 +1,4 @@
--- BiblioVES - Script de base de datos (PostgreSQL 17)
--- Docker lo ejecuta solo la primera vez que crea el volumen de datos
--- (montado en /docker-entrypoint-initdb.d). A mano: psql -f db/schema.sql
+-- BiblioVES (PostgreSQL 17): Docker lo ejecuta al crear el volumen; a mano: psql -f db/schema.sql
 
 CREATE TABLE IF NOT EXISTS lectores (
   dni         VARCHAR(8)   PRIMARY KEY CHECK (dni ~ '^[0-9]{8}$'),
@@ -20,6 +18,7 @@ CREATE TABLE IF NOT EXISTS libros (
   genero      VARCHAR(50),
   estado      VARCHAR(12)  NOT NULL DEFAULT 'DISPONIBLE'
               CHECK (estado IN ('DISPONIBLE', 'PRESTADO')),
+  portada     VARCHAR(300),
   creado_en   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
@@ -32,6 +31,17 @@ CREATE TABLE IF NOT EXISTS prestamos (
   fecha_devolucion DATE,
   CONSTRAINT limite_valido     CHECK (fecha_limite > fecha_prestamo),
   CONSTRAINT devolucion_valida CHECK (fecha_devolucion IS NULL OR fecha_devolucion >= fecha_prestamo)
+);
+
+-- Solo se guarda el hash de la contraseña (PBKDF2-SHA256).
+CREATE TABLE IF NOT EXISTS cuentas (
+  usuario     VARCHAR(30)  PRIMARY KEY CHECK (usuario ~ '^[a-z0-9._-]{3,30}$'),
+  nombre      VARCHAR(100) NOT NULL,
+  rol         VARCHAR(15)  NOT NULL CHECK (rol IN ('ADMIN', 'BIBLIOTECARIO', 'LECTOR')),
+  clave_hash  VARCHAR(200) NOT NULL,
+  dni_lector  VARCHAR(8)   REFERENCES lectores(dni),
+  creado_en   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CONSTRAINT lector_con_dni CHECK (rol <> 'LECTOR' OR dni_lector IS NOT NULL)
 );
 
 -- Un libro no puede tener dos préstamos activos a la vez (refuerza la regla en la BD)

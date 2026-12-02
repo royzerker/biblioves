@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { History, Phone, Plus, Users } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -10,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageHeader } from '@/components/app/page-header'
-import { Iniciales, TipoLectorBadge, Vacio } from '@/components/app/estado'
+import { EstadoPrestamo, Iniciales, TipoLectorBadge, Vacio } from '@/components/app/estado'
 import type { Lector } from '@/lib/api'
 import { useCrearLector, useLectores, usePrestamosDe } from '@/lib/consultas'
 import { fecha, plural } from '@/lib/format'
@@ -40,10 +39,10 @@ export default function Lectores() {
                 <TableBody>
                   {data?.map((l) => (
                     <TableRow key={l.dni} className="cursor-pointer" onClick={() => setElegido(l)}>
-                      <TableCell className="py-3 pl-6">
+                      <TableCell className="pl-6">
                         <div className="flex items-center gap-2.5"><Iniciales nombre={l.nombre} /><span className="font-medium">{l.nombre}</span></div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{l.dni}</TableCell>
+                      <TableCell className="font-mono text-sm">{l.dni}</TableCell>
                       <TableCell className="tabular-nums text-muted-foreground">{l.telefono || '—'}</TableCell>
                       <TableCell className="text-muted-foreground">{l.apoderado || '—'}</TableCell>
                       <TableCell className="pr-6"><TipoLectorBadge tipo={l.tipo} /></TableCell>
@@ -76,7 +75,7 @@ function Historial({ lector, onClose }: { lector: Lector | null; onClose: () => 
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <TipoLectorBadge tipo={lector.tipo} />
-                {lector.telefono && <Badge variant="outline"><Phone /> {lector.telefono}</Badge>}
+                {lector.telefono && <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Phone className="size-4" /> {lector.telefono}</span>}
               </div>
             </SheetHeader>
             <div className="space-y-2 overflow-y-auto px-4 pb-6">
@@ -86,12 +85,9 @@ function Historial({ lector, onClose }: { lector: Lector | null; onClose: () => 
                 <div key={p.id} className="rounded-xl border p-3">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium">{p.libro.titulo}</p>
-                    {p.activo
-                      ? p.vencido ? <Badge variant="destructive">Vencido</Badge> : <Badge className="bg-amber-500/12 text-amber-300">En curso</Badge>
-                      : p.dias_retraso > 0 ? <Badge variant="outline" className="text-destructive">{p.dias_retraso} d tarde</Badge>
-                      : <Badge className="bg-emerald-500/12 text-emerald-300">A tiempo</Badge>}
+                    <EstadoPrestamo p={p} />
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {fecha(p.fecha_prestamo)} → límite {fecha(p.fecha_limite)}
                     {p.fecha_devolucion && ` · devuelto ${fecha(p.fecha_devolucion)}`}
                   </p>

@@ -10,7 +10,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageHeader } from '@/components/app/page-header'
 import { EstadoLibroBadge, Vacio } from '@/components/app/estado'
-import { useCrearLibro, useLibros } from '@/lib/consultas'
+import { Portada } from '@/components/sitio/portada'
+import { useCambiarPortada, useCrearLibro, useLibros } from '@/lib/consultas'
+import type { Libro } from '@/lib/api'
 
 export default function Catalogo() {
   const [texto, setTexto] = useState('')
@@ -26,8 +28,8 @@ export default function Catalogo() {
         actions={<NuevoLibro />}
       />
       <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="Buscar por título, autor, código o género" value={texto} onChange={(e) => setTexto(e.target.value)} className="h-10 pl-9" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-[1.1rem] -translate-y-1/2 text-muted-foreground" />
+        <Input placeholder="Buscar por título, autor, código o género" value={texto} onChange={(e) => setTexto(e.target.value)} className="pl-11" />
       </div>
       <Card className="py-0">
         <CardContent className="px-0">
@@ -48,14 +50,19 @@ export default function Catalogo() {
                 <TableBody>
                   {data?.map((b) => (
                     <TableRow key={b.codigo}>
-                      <TableCell className="pl-6 font-mono text-xs text-muted-foreground">{b.codigo}</TableCell>
-                      <TableCell className="font-medium">{b.titulo}</TableCell>
+                      <TableCell className="pl-6 font-mono text-sm text-muted-foreground">{b.codigo}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-4">
+                          <CambiarPortada libro={b} />
+                          <span className="font-medium">{b.titulo}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{b.autor}</TableCell>
                       <TableCell className="text-muted-foreground">{b.genero}</TableCell>
                       <TableCell><EstadoLibroBadge estado={b.estado} /></TableCell>
                       <TableCell className="pr-6 text-right">
                         {b.estado === 'DISPONIBLE' && (
-                          <Button asChild size="xs" variant="ghost"><Link to={`/prestamos?libro=${b.codigo}`}>Prestar</Link></Button>
+                          <Button asChild size="sm" variant="ghost"><Link to={`/app/loans?book=${b.codigo}`}>Prestar</Link></Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -102,6 +109,42 @@ function NuevoLibro() {
           <div className="space-y-2"><Label htmlFor="genero">Género</Label><Input placeholder="Novela, Cuentos, Poesía…" {...campo('genero')} /></div>
           <DialogFooter>
             <Button type="submit" disabled={!form.codigo.trim() || !form.titulo.trim() || crear.isPending}>Guardar</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CambiarPortada({ libro }: { libro: Libro }) {
+  const [abierto, setAbierto] = useState(false)
+  const [url, setUrl] = useState(libro.portada)
+  const cambiar = useCambiarPortada()
+  const guardar = (portada: string) => cambiar.mutate({ codigo: libro.codigo, portada }, { onSuccess: () => setAbierto(false) })
+
+  return (
+    <Dialog open={abierto} onOpenChange={(o) => { setAbierto(o); setUrl(libro.portada) }}>
+      <DialogTrigger asChild>
+        <button className="w-10 shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`Cambiar portada de ${libro.titulo}`} title="Cambiar portada">
+          <Portada libro={{ ...libro, estado: 'DISPONIBLE' }} chica className="rounded-md" />
+        </button>
+      </DialogTrigger>
+      <DialogContent>
+        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); guardar(url) }}>
+          <DialogHeader>
+            <DialogTitle>Portada de “{libro.titulo}”</DialogTitle>
+            <DialogDescription>Pega el enlace de la imagen de tu edición, o búscala otra vez en Open Library.</DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-5">
+            <Portada libro={{ ...libro, portada: url, estado: 'DISPONIBLE' }} className="w-28 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor="portada">Enlace de la imagen</Label>
+              <Input id="portada" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value.trim())} />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" disabled={cambiar.isPending} onClick={() => guardar('')}>Buscar de nuevo</Button>
+            <Button type="submit" disabled={cambiar.isPending || url === libro.portada}>Guardar</Button>
           </DialogFooter>
         </form>
       </DialogContent>

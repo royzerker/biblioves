@@ -1,9 +1,4 @@
-"""Elige el repositorio según la configuración (variables de entorno o .env).
-
-- DATABASE_URL definida → PostgreSQL (el contenedor Docker).
-- Sin DATABASE_URL      → modo demo con datos en memoria (sin servidor).
-- SEMBRAR_DEMO=true     → si la base está vacía, la llena con los datos de ejemplo.
-"""
+"""Elige el repositorio según la configuración (variables de entorno o .env)."""
 
 from __future__ import annotations
 
@@ -21,7 +16,6 @@ def cargar_env() -> None:
         from dotenv import load_dotenv
     except ImportError:
         return
-    # Junto al ejecutable, en la raíz del monorepo o en backend/
     for carpeta in (Path(sys.executable).parent, BACKEND.parent, BACKEND):
         if (carpeta / ".env").exists():
             load_dotenv(carpeta / ".env")
@@ -35,10 +29,28 @@ def crear_repositorio(forzar_demo: bool = False) -> Repositorio:
     url = os.getenv("DATABASE_URL", "").strip()
     if url and not forzar_demo:
         repo = PostgresRepositorio(url)
-        if os.getenv("SEMBRAR_DEMO", "").lower() in ("1", "true", "si", "sí") and not repo.listar_libros():
-            datos_demo.cargar(repo)
+        if os.getenv("SEMBRAR_DEMO", "").lower() in ("1", "true", "si", "sí"):
+            if not repo.listar_libros():
+                datos_demo.cargar(repo)
+            datos_demo.cargar_cuentas(repo)
+        crear_administrador(repo)
         return repo
 
     repo = MemoriaRepositorio()
     datos_demo.cargar(repo)
     return repo
+
+
+def crear_administrador(repo: Repositorio) -> None:
+    """Primera puesta en marcha: sin cuentas no se podría entrar al sistema."""
+    from .modelos import ADMIN, crear_cuenta
+    from .seguridad import hash_clave
+
+    if repo.listar_cuentas():
+        return
+    clave = os.getenv("ADMIN_CLAVE", "").strip()
+    if not clave:
+        print("Aviso: no hay cuentas. Define ADMIN_CLAVE en .env para crear el administrador.", file=sys.stderr)
+        return
+    usuario = os.getenv("ADMIN_USUARIO", "admin").strip() or "admin"
+    repo.guardar_cuenta(crear_cuenta(ADMIN, usuario, "Administración", hash_clave(clave)))

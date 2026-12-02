@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api, type LectorNuevo, type LibroNuevo } from './api'
+import { api, type CuentaNueva, type LectorNuevo, type LibroNuevo } from './api'
 
-export const useEstado = () => useQuery({ queryKey: ['estado'], queryFn: api.estado })
+export const useDestacados = () => useQuery({ queryKey: ['destacados'], queryFn: api.destacados })
+export const useMisPrestamos = () => useQuery({ queryKey: ['mis-prestamos'], queryFn: api.misPrestamos })
+export const useCuentas = () => useQuery({ queryKey: ['cuentas'], queryFn: api.cuentas })
 export const useLibros = (q = '') => useQuery({ queryKey: ['libros', q], queryFn: () => api.libros(q) })
 export const useLectores = () => useQuery({ queryKey: ['lectores'], queryFn: api.lectores })
 export const usePrestamos = (estado: 'todos' | 'activos' | 'vencidos' = 'todos') =>
@@ -11,7 +13,7 @@ export const usePrestamosDe = (dni: string | null) =>
   useQuery({ queryKey: ['prestamos', 'lector', dni], queryFn: () => api.prestamosDe(dni!), enabled: !!dni })
 export const useIndicadores = () => useQuery({ queryKey: ['indicadores'], queryFn: api.indicadores })
 
-/** Toda operación que escribe refresca todas las consultas: los datos están enlazados entre sí. */
+// Toda escritura refresca todas las consultas: los datos están enlazados entre sí.
 function useOperacion<A, R>(fn: (a: A) => Promise<R>, exito: (r: R) => string) {
   const qc = useQueryClient()
   return useMutation({
@@ -36,3 +38,7 @@ export const useDevolver = () =>
 
 export const useCrearLibro = () => useOperacion((d: LibroNuevo) => api.crearLibro(d), (l) => `Libro ${l.codigo} agregado al catálogo`)
 export const useCrearLector = () => useOperacion((d: LectorNuevo) => api.crearLector(d), (l) => `Lector ${l.nombre} registrado`)
+export const useCrearCuenta = () => useOperacion((d: CuentaNueva) => api.crearCuenta(d), (c) => `Cuenta ${c.usuario} creada`)
+export const useCambiarPortada = () =>
+  useOperacion((d: { codigo: string; portada: string }) => api.cambiarPortada(d.codigo, d.portada),
+    (l) => (l.portada ? `Portada de “${l.titulo}” actualizada` : `No se encontró portada para “${l.titulo}”`))
