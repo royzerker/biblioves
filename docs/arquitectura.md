@@ -1,45 +1,48 @@
 # Arquitectura de BiblioVES
 
-BiblioVES es una solución **de escritorio** para el mostrador de la biblioteca. La interfaz es
-React y se abre en una ventana nativa (pywebview); la lógica es Python orientado a objetos
-expuesto con **FastAPI**, y los datos viven en **PostgreSQL** dentro de **Docker**.
+BiblioVES tiene un catálogo público para los vecinos y un panel para el personal, con inicio de
+sesión por roles. La interfaz es una aplicación web en React; la
+lógica es Python orientado a objetos expuesto con **FastAPI**, y los datos viven en **PostgreSQL**
+dentro de **Docker**. Las portadas vienen de Open Library.
 
 ## 1. Arquitectura en capas
 
 ```mermaid
 flowchart LR
-    subgraph PC["PC de la biblioteca"]
+    subgraph PC["Navegador"]
         direction TB
-        WIN["<b>Ventana de escritorio</b><br/>desktop/escritorio.py · pywebview"]
         UI["<b>Presentación</b><br/>frontend/ · React + Vite + TS<br/>Tailwind · TanStack Query"]
-        WIN --> UI
     end
     subgraph SRV["Servidor (docker compose)"]
         direction TB
-        API["<b>API REST</b><br/>api.py · FastAPI<br/>esquemas.py · Pydantic"]
+        API["<b>API REST</b><br/>api.py · FastAPI · roles<br/>esquemas.py · Pydantic"]
+        SEG["<b>Seguridad</b><br/>seguridad.py<br/>PBKDF2 · token HMAC"]
         BL["<b>Negocio</b><br/>biblioteca.py · reglas<br/>reportes.py · funcional"]
-        DOM["<b>Dominio (POO)</b><br/>modelos.py<br/>Persona · Lector · Libro<br/>Prestamo · Notificador"]
+        DOM["<b>Dominio (POO)</b><br/>modelos.py<br/>Persona · Lector · Libro<br/>Prestamo · Notificador · Cuenta"]
         DAL["<b>Datos</b><br/>repositorio.py<br/>PostgresRepositorio · MemoriaRepositorio"]
-        DB[("<b>PostgreSQL 17</b><br/>lectores · libros · prestamos")]
+        DB[("<b>PostgreSQL 17</b><br/>lectores · libros · prestamos · cuentas")]
+        API --> SEG
         API --> BL --> DOM
         BL --> DAL --> DB
         DAL --> DOM
     end
     UI -- "HTTP · JSON /api" --> API
     UI -- "enlace wa.me" --> WA["<b>WhatsApp</b><br/>recordatorio al lector"]
+    BL -- "portadas.py" --> OL["<b>Open Library</b><br/>portadas de libros"]
 ```
 
 | Capa | Archivo | Responsabilidad |
 |---|---|---|
-| Escritorio | `desktop/escritorio.py` | Arranca la API en local y la muestra en una ventana nativa. |
 | Presentación | `frontend/src/pages/*.tsx` | Pantallas, formularios, tablas y gráficos. No contiene reglas de negocio. |
-| API | `backend/biblioves/api.py` | Rutas REST; convierte `ValueError` de las reglas en respuestas 400. |
+| API | `backend/biblioves/api.py` | Rutas REST protegidas por rol; convierte `ValueError` de las reglas en respuestas 400. |
+| Seguridad | `backend/biblioves/seguridad.py` | Hash PBKDF2 de contraseñas y token de sesión firmado con HMAC. |
+| Portadas | `backend/biblioves/portadas.py` | Busca la portada de cada libro en Open Library; sin red, no falla. |
 | Contrato | `backend/biblioves/esquemas.py` | Formato JSON de entrada y salida (Pydantic), separado de las clases. |
-| Negocio | `backend/biblioves/biblioteca.py` | Valida y ejecuta el préstamo y la devolución. |
+| Negocio | `backend/biblioves/biblioteca.py` | Préstamo, devolución, cuentas (autenticar y registrar) y portadas. |
 | Negocio (funcional) | `backend/biblioves/reportes.py` | Indicadores con funciones puras, `map`, `filter`, `reduce` y `lambda`. |
 | Dominio | `backend/biblioves/modelos.py` | Clases del problema; aplican los cuatro pilares de la POO. |
 | Datos | `backend/biblioves/repositorio.py` | Convierte filas ↔ objetos. Dos implementaciones de la misma interfaz. |
-| Configuración | `backend/biblioves/conexion.py` | Lee `DATABASE_URL` y elige PostgreSQL o el modo demo. |
+| Configuración | `backend/biblioves/conexion.py` | Lee `DATABASE_URL`, elige PostgreSQL o el modo demo y crea el primer administrador. |
 | Base de datos | `db/schema.sql` | Tablas, restricciones, índices y vista de vencidos. |
 
 **Decisiones de diseño**
@@ -53,6 +56,8 @@ flowchart LR
   `CHECK` y un índice único parcial que impide dos préstamos activos del mismo libro.
 - **Seguridad:** la base solo escucha en `127.0.0.1` del servidor; la contraseña está en `.env`,
   que nunca se sube al repositorio. Las consultas usan parámetros (`%s`), sin concatenar SQL.
+  Las contraseñas de las cuentas se guardan como hash PBKDF2-SHA256 y las rutas del personal piden
+  un token firmado: sin sesión responden 401 y con un rol sin permiso 403.
 - **Zona horaria:** los contenedores usan `America/Lima`, así la fecha del préstamo es la de Perú.
 
 ## 2. Diagrama de clases (UML)
@@ -123,6 +128,24 @@ classDiagram
     }
     class PostgresRepositorio
     class MemoriaRepositorio
+    class Cuenta {
+        <<abstract>>
+        #_usuario: str
+        #_clave_hash: str
+        +nombre: str
+        +dni: str
+        +permisos()* set
+        +puede(accion) bool
+    }
+    class CuentaLector {
+        +permisos() set
+    }
+    class CuentaBibliotecario {
+        +permisos() set
+    }
+    class CuentaAdministrador {
+        +permisos() set
+    }
     class Biblioteca {
         +repo: Repositorio
         +registrar_prestamo(dni, codigo) Prestamo
@@ -130,6 +153,9 @@ classDiagram
         +listar_vencidos() list
         +registrar_lector(...) Lector
         +registrar_libro(...) Libro
+        +cambiar_portada(codigo, url) Libro
+        +autenticar(usuario, clave) Cuenta
+        +registrar_cuenta(...) Cuenta
     }
 
     Persona <|-- Bibliotecario
@@ -143,6 +169,10 @@ classDiagram
     Biblioteca --> Repositorio
     Biblioteca ..> Prestamo : crea
     Notificador ..> Prestamo : usa
+    Cuenta <|-- CuentaLector
+    Cuenta <|-- CuentaBibliotecario
+    CuentaBibliotecario <|-- CuentaAdministrador
+    Biblioteca ..> Cuenta : autentica
 ```
 
 ## 3. Modelo relacional (físico)
@@ -151,6 +181,7 @@ classDiagram
 erDiagram
     LECTORES ||--o{ PRESTAMOS : "solicita"
     LIBROS   ||--o{ PRESTAMOS : "se presta en"
+    LECTORES ||--o| CUENTAS : "ingresa con"
     LECTORES {
         varchar dni PK "8 dígitos"
         varchar nombre
@@ -164,6 +195,14 @@ erDiagram
         varchar autor
         varchar genero
         varchar estado "DISPONIBLE | PRESTADO"
+        varchar portada "URL de Open Library"
+    }
+    CUENTAS {
+        varchar usuario PK
+        varchar nombre
+        varchar rol "ADMIN | BIBLIOTECARIO | LECTOR"
+        varchar clave_hash "PBKDF2"
+        varchar dni_lector FK "obligatorio si LECTOR"
     }
     PRESTAMOS {
         serial id PK
@@ -233,5 +272,7 @@ y no necesitan base de datos:
 | `tests/test_modelos.py` | Abstracción (no instanciar ABC), encapsulamiento (DNI solo lectura), herencia, polimorfismo (14/7 días), vencimiento y retraso, enlace de WhatsApp al apoderado. |
 | `tests/test_biblioteca.py` | Reglas: no prestar un libro ocupado, bloquear lector con vencido, devolución, vencidos, altas duplicadas, búsqueda e indicadores funcionales (funciones puras). |
 | `tests/test_datos_demo.py` | Coherencia de los datos de ejemplo. |
-| `tests/test_api.py` | Rutas de la API: préstamo y devolución, errores 400/422, vencidos e indicadores. |
+| `tests/test_cuentas.py` | Roles: cuenta abstracta, permisos polimórficos, hash de contraseña, token firmado y con vencimiento. |
+| `tests/test_portadas.py` | Elección de la portada en Open Library y fallo de red sin errores (con la red simulada). |
+| `tests/test_api.py` | Rutas de la API: préstamo y devolución, errores 400/422, vencidos, indicadores, 401/403 por rol y cambio de portada. |
 | `tests/test_postgres.py` | Integración con PostgreSQL real (se ejecuta si existe `TEST_DATABASE_URL`). |
