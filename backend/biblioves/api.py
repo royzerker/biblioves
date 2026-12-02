@@ -187,7 +187,7 @@ def indicadores(bib: Biblioteca = Depends(biblioteca)):
     )
 
 
-# El backend también sirve el frontend compilado (Docker y escritorio).
+# El backend también sirve el frontend compilado.
 DIST = Path(os.getenv("FRONTEND_DIST", Path(__file__).resolve().parents[2] / "frontend" / "dist")).resolve()
 
 if (DIST / "index.html").exists():
