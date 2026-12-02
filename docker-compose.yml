@@ -30,7 +30,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-biblioves}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-biblioves}
+      # Base en la nube (Neon u otra): define DATABASE_URL_NUBE en .env
+      DATABASE_URL: ${DATABASE_URL_NUBE:-postgresql://${POSTGRES_USER:-biblioves}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-biblioves}}
       SEMBRAR_DEMO: ${SEMBRAR_DEMO:-true}
       ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
       ADMIN_CLAVE: ${ADMIN_CLAVE:-}

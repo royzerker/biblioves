@@ -161,7 +161,7 @@ class MemoriaRepositorio(Repositorio):
 class PostgresRepositorio(Repositorio):
     """Lee y escribe en las tablas lectores, libros y prestamos de PostgreSQL."""
 
-    nombre = "PostgreSQL (Docker)"
+    nombre = "PostgreSQL"
 
     # Préstamos con su lector y su libro en una sola consulta (JOIN por claves foráneas)
     _SQL_PRESTAMOS = """
@@ -175,13 +175,15 @@ class PostgresRepositorio(Repositorio):
     """
 
     def __init__(self, url: str):
-        import psycopg  # import diferido: el modo demo y las pruebas no lo necesitan
-        from psycopg.rows import dict_row
+        from psycopg.rows import dict_row  # import diferido: el modo demo y las pruebas no lo necesitan
+        from psycopg_pool import ConnectionPool
 
-        self._psycopg = psycopg
-        self._dict_row = dict_row
-        self._url = url
-        with self._conectar() as con:  # falla aquí (y no a mitad de uso) si la URL es incorrecta
+        # Conexiones reutilizadas: con una base en la nube abrir una cuesta casi un segundo.
+        self._pool = ConnectionPool(url, min_size=1, max_size=5, open=True, timeout=10,
+                                    kwargs={"row_factory": dict_row, "connect_timeout": 5},
+                                    max_idle=240)  # antes de que Neon suspenda la base (5 min)
+        self._pool.wait(timeout=10)  # falla aquí (y no a mitad de uso) si la URL es incorrecta
+        with self._conectar() as con:
             con.execute(self._SQL_CUENTAS)
             con.execute("ALTER TABLE libros ADD COLUMN IF NOT EXISTS portada VARCHAR(300)")
 
@@ -199,7 +201,7 @@ class PostgresRepositorio(Repositorio):
     """
 
     def _conectar(self):
-        return self._psycopg.connect(self._url, row_factory=self._dict_row, connect_timeout=5)
+        return self._pool.connection()
 
     def _leer(self, sql: str, params: tuple = ()) -> list[dict]:
         with self._conectar() as con:
